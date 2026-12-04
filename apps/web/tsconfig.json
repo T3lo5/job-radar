@@ -2,6 +2,7 @@
   "extends": "@job-radar/typescript-config/react.json",
   "compilerOptions": {
     "outDir": "dist",
+    "incremental": false,
     "rootDir": "src",
     "noEmit": true
   },

@@ -2,6 +2,7 @@
   "extends": "@job-radar/typescript-config/node.json",
   "compilerOptions": {
     "outDir": "dist",
+    "incremental": false,
     "rootDir": "src"
   },
   "include": ["src/**/*"],

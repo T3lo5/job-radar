@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
+set -e
 
-# pnpm pode não estar no PATH (CI local usa docker/corepack). Resolve com fallback.
+# Resolve pnpm (host pode não ter no PATH; CI local usa docker/corepack).
 if command -v pnpm >/dev/null 2>&1; then
   PM="pnpm"
 elif command -v corepack >/dev/null 2>&1; then
@@ -9,6 +10,19 @@ else
   PM="npx -y pnpm@9.15.0"
 fi
 
+# lint-staged roda no host: precisa do index git local.
 $PM exec lint-staged
-$PM typecheck
-$PM test
+
+# typecheck no host (usa tsconfigs locais). tests em Docker (Node 22 + rede compose).
+if command -v docker >/dev/null 2>&1 && docker compose exec -T api sh -lc "true" >/dev/null 2>&1; then
+  $PM typecheck
+  docker compose exec -T -e TEST_DATABASE_URL="postgres://jobradar:jobradar@postgres:5432/jobradar_test" -e REDIS_URL="redis://redis:6379/1" api sh -lc "cd /app && pnpm --filter @job-radar/api test"
+  if docker compose exec -T web sh -lc "true" >/dev/null 2>&1; then
+    docker compose exec -T web sh -lc "cd /app && pnpm --filter @job-radar/web test"
+  else
+    $PM --filter @job-radar/web test
+  fi
+else
+  $PM typecheck
+  $PM test
+fi
