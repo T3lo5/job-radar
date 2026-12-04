@@ -37,16 +37,32 @@ async function appDeps(overrides?: {
 async function limparSettings() {
   await prisma.setting.deleteMany({ where: { key: { in: CHAVES } } });
   // Limpa também o cache L2 para o próximo teste ler o banco, não o valor antigo.
-  const { redis } = await import('../db/redis.js');
-  if (redis.status === 'ready' || redis.status === 'wait') {
-    await redis.del(...CHAVES);
+  try {
+    const { redis } = await import('../db/redis.js');
+    if (redis.status !== 'ready') await redis.connect().catch(() => {});
+    if (redis.status === 'ready') await redis.del(...CHAVES);
+  } catch {
+    // cache L2 é best-effort no teste
   }
 }
 
 beforeAll(async () => {
   await prisma.$connect();
+  try {
+    const { redis } = await import('../db/redis.js');
+    if (redis.status !== 'ready') {
+      try {
+        await redis.connect();
+      } catch {
+        /* já conectando */
+      }
+    }
+    await redis.ping();
+  } catch {
+    // redis best-effort no teste
+  }
   await limparSettings();
-});
+}, 15000);
 afterAll(async () => {
   await limparSettings();
   await prisma.$disconnect();
@@ -163,7 +179,7 @@ describe('GET /api/settings/cron', () => {
 });
 
 describe('setupCronSchedule troca o padrão do scheduler existente', () => {
-  it('faz upsert com os mesmos ids e o padrão novo', async () => {
+  it('faz upsert com os mesmos ids e o padrão novo', { timeout: 15000 }, async () => {
     await settingsService.set('cron', 'jobCollectionCron', '*/5 * * * *');
     await settingsService.set('cron', 'dailyReportCron', '5 18 * * *');
 

@@ -48,9 +48,14 @@ async function valoresDoCache(): Promise<Record<string, string>> {
 
 async function limpar() {
   await prisma.setting.deleteMany({ where: { key: { startsWith: `settings:${SCOPE}:` } } });
-  const chaves = await chavesDoCache();
-  const doEscopo = chaves.filter((chave) => chave.includes(`${SCOPE}:`));
-  if (doEscopo.length > 0) await redis.del(...doEscopo);
+  try {
+    if (redis.status === 'wait') await redis.connect();
+    const chaves = await chavesDoCache();
+    const doEscopo = chaves.filter((chave) => chave.includes(`${SCOPE}:`));
+    if (doEscopo.length > 0) await redis.del(...doEscopo);
+  } catch {
+    // cache L2 best-effort no teste
+  }
 }
 
 beforeAll(async () => {
