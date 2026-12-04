@@ -12,6 +12,8 @@ import {
 import { testConnection } from '../services/ai/factory.js';
 import { prisma } from '../db/prisma.js';
 import { httpUrl } from '../utils/validation.js';
+import { auditLogService } from '../services/audit-log.js';
+import { getCurrentUserId } from '../lib/current-user.js';
 
 const aiProviderSchema = z.object({
   name: z.string().min(1).max(100),
@@ -46,6 +48,15 @@ export async function aiProviderRoutes(app: FastifyInstance) {
   app.post('/api/ai-providers', { schema: { body: aiProviderSchema } }, async (request, reply) => {
     const data = request.body as z.infer<typeof aiProviderSchema>;
     const provider = await createAiProvider(data);
+    await auditLogService.log({
+      userId: getCurrentUserId(request),
+      action: 'ai_provider_change',
+      entity: 'ai_provider',
+      entityId: provider.id,
+      details: { op: 'create', name: provider.name },
+      ip: request.ip,
+      userAgent: request.headers['user-agent'],
+    });
     return reply.status(201).send(provider);
   });
 
@@ -64,6 +75,15 @@ export async function aiProviderRoutes(app: FastifyInstance) {
 
       try {
         const provider = await updateAiProvider(id, data);
+        await auditLogService.log({
+          userId: getCurrentUserId(request),
+          action: 'ai_provider_change',
+          entity: 'ai_provider',
+          entityId: id,
+          details: { op: 'update', name: provider.name },
+          ip: request.ip,
+          userAgent: request.headers['user-agent'],
+        });
         return provider;
       } catch {
         return reply.status(404).send({ error: 'Provider not found' });
@@ -80,6 +100,15 @@ export async function aiProviderRoutes(app: FastifyInstance) {
 
       try {
         const provider = await setActiveAiProvider(id);
+        await auditLogService.log({
+          userId: getCurrentUserId(request),
+          action: 'ai_provider_change',
+          entity: 'ai_provider',
+          entityId: id,
+          details: { op: 'activate', name: provider.name },
+          ip: request.ip,
+          userAgent: request.headers['user-agent'],
+        });
         return provider;
       } catch {
         return reply.status(404).send({ error: 'Provider not found' });
@@ -110,6 +139,20 @@ export async function aiProviderRoutes(app: FastifyInstance) {
         model: provider.model,
       });
 
+      await auditLogService.log({
+        userId: getCurrentUserId(request),
+        action: 'ai_provider_change',
+        entity: 'ai_provider',
+        entityId: id,
+        details: {
+          op: 'test',
+          ok: result.ok,
+          error: result.ok ? null : ((result as any).error ?? null),
+        },
+        ip: request.ip,
+        userAgent: request.headers['user-agent'],
+      });
+
       if (!result.ok) {
         return reply.status(422).send(result);
       }
@@ -126,6 +169,15 @@ export async function aiProviderRoutes(app: FastifyInstance) {
 
       try {
         await deleteAiProvider(id);
+        await auditLogService.log({
+          userId: getCurrentUserId(request),
+          action: 'ai_provider_change',
+          entity: 'ai_provider',
+          entityId: id,
+          details: { op: 'delete' },
+          ip: request.ip,
+          userAgent: request.headers['user-agent'],
+        });
         return reply.status(204).send();
       } catch {
         return reply.status(404).send({ error: 'Provider not found' });

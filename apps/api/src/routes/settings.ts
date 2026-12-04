@@ -4,6 +4,8 @@ import { settingsService } from '../services/settings-service.js';
 import { setupCronSchedule, nextRunFor } from '../workers/job-collection.js';
 import { CRON_SETTINGS, DEFAULT_CRON, SETTINGS_SCOPE } from '../services/settings-keys.js';
 import { scopeSchema } from '../utils/validation.js';
+import { auditLogService } from '../services/audit-log.js';
+import { getCurrentUserId } from '../lib/current-user.js';
 
 const settingSetSchema = z.object({
   // Escopo fechado: antes qualquer string era aceita.
@@ -67,6 +69,15 @@ export function settingsRoutesWith(deps: SettingsRouteDeps) {
         if (scope === SETTINGS_SCOPE.CRON) {
           await deps.rescheduleCron();
         }
+        await auditLogService.log({
+          userId: getCurrentUserId(request),
+          action: 'settings_change',
+          entity: 'setting',
+          entityId: `${scope}.${key}`,
+          details: { scope, key, isSecret, value: isSecret ? '[redacted]' : value.slice(0, 200) },
+          ip: request.ip,
+          userAgent: request.headers['user-agent'],
+        });
         return reply.status(204).send();
       },
     );

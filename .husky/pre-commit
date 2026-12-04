@@ -1,11 +1,18 @@
-pnpm exec lint-staged
+#!/bin/sh
+
+# lint-staged (precisa de node_modules local; melhor esforço no host)
+if command -v pnpm >/dev/null 2>&1; then
+  pnpm exec lint-staged
+elif [ -x node_modules/.bin/lint-staged ]; then
+  node_modules/.bin/lint-staged
+fi
 
 # typecheck no host (tsc resolve paths do workspace)
 if command -v pnpm >/dev/null 2>&1; then
   pnpm -r typecheck
 elif command -v corepack >/dev/null 2>&1; then
   corepack pnpm -r typecheck
-else
+elif command -v npx >/dev/null 2>&1; then
   npx -y pnpm@9.15.4 -r typecheck
 fi
 
@@ -19,7 +26,7 @@ else
     pnpm test
   elif command -v corepack >/dev/null 2>&1; then
     corepack pnpm test
-  else
+  elif command -v npx >/dev/null 2>&1; then
     npx -y pnpm@9.15.4 test
   fi
 fi

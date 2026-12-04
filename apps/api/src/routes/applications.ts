@@ -400,6 +400,15 @@ export async function applicationRoutes(app: FastifyInstance) {
       if (!removed) {
         return reply.status(404).send({ error: 'Attachment not found' });
       }
+      await auditLogService.log({
+        userId: getCurrentUserId(request),
+        action: 'delete_data',
+        entity: 'application_attachment',
+        entityId: attachmentId,
+        details: { applicationId: id },
+        ip: request.ip,
+        userAgent: request.headers['user-agent'],
+      });
       return reply.status(204).send();
     },
   );
@@ -542,6 +551,16 @@ export async function applicationRoutes(app: FastifyInstance) {
           },
         }),
       ]);
+
+      await auditLogService.log({
+        userId: getCurrentUserId(request),
+        action: 'application_status_change',
+        entity: 'application',
+        entityId: id,
+        details: { kind: 'contact', note: note ?? null, nextFollowUp: nextFollowUp.toISOString() },
+        ip: request.ip,
+        userAgent: request.headers['user-agent'],
+      });
 
       return { application: updated, event, nextFollowUp };
     },

@@ -4,6 +4,7 @@ import { resumeService } from '../services/resume-service.js';
 import { cvAtsChecker } from '../services/cv-ats-checker.js';
 import { sensitiveDataDetector } from '../services/sensitive-data-detector.js';
 import { getCurrentUserId } from '../lib/current-user.js';
+import { auditLogService } from '../services/audit-log.js';
 
 export async function resumeRoutes(app: FastifyInstance) {
   app.post('/api/resumes', async (request, reply) => {
@@ -103,6 +104,14 @@ export async function resumeRoutes(app: FastifyInstance) {
       if (!deleted) {
         return reply.status(404).send({ error: 'Resume not found' });
       }
+      await auditLogService.log({
+        userId: getCurrentUserId(request),
+        action: 'resume_delete',
+        entity: 'resume',
+        entityId: id,
+        ip: request.ip,
+        userAgent: request.headers['user-agent'],
+      });
       return reply.status(204).send();
     },
   );
