@@ -11,6 +11,7 @@ import { getCurrentProfile, getCurrentUserId } from '../lib/current-user.js';
 import { prisma } from '../db/prisma.js';
 import { settingsService } from '../services/settings-service.js';
 import { APP_SETTINGS, SETTINGS_SCOPE } from '../services/settings-keys.js';
+import { auditLogService } from '../services/audit-log.js';
 import { daysIdleSince, nextFollowUpDate } from '../utils/follow-up.js';
 
 const createApplicationSchema = z.object({
@@ -280,6 +281,16 @@ export async function applicationRoutes(app: FastifyInstance) {
       const body = format === 'csv' ? kitToCsv(kit) : JSON.stringify(kit, null, 2);
       const base = `kit-${slug(kit.application.job.company)}-${slug(kit.application.job.title)}`;
 
+      await auditLogService.log({
+        userId: getCurrentUserId(request),
+        action: 'export_data',
+        entity: 'application',
+        entityId: id,
+        details: { format, jobId: kit.application.job.id },
+        ip: request.ip,
+        userAgent: request.headers['user-agent'],
+      });
+
       return reply
         .header('Content-Type', format === 'csv' ? 'text/csv; charset=utf-8' : 'application/json')
         .header('Content-Disposition', contentDisposition(`${base}.${format}`))
@@ -411,6 +422,21 @@ export async function applicationRoutes(app: FastifyInstance) {
       if (!result) {
         return reply.status(404).send({ error: 'Application not found' });
       }
+
+      await auditLogService.log({
+        userId: getCurrentUserId(request),
+        action: 'application_status_change',
+        entity: 'application',
+        entityId: id,
+        details: {
+          fromStatus: (result.event as { fromStatus: string }).fromStatus,
+          toStatus: (result.event as { toStatus: string }).toStatus,
+          note,
+        },
+        ip: request.ip,
+        userAgent: request.headers['user-agent'],
+      });
+
       return result;
     },
   );
@@ -529,10 +555,26 @@ export async function applicationRoutes(app: FastifyInstance) {
       const profileId = await requireProfileId(request, reply);
       if (!profileId) return reply;
 
+      const application = await applicationService.getById(id, profileId);
+      if (!application) {
+        return reply.status(404).send({ error: 'Application not found' });
+      }
+
       const deleted = await applicationService.delete(id, profileId);
       if (!deleted) {
         return reply.status(404).send({ error: 'Application not found' });
       }
+
+      await auditLogService.log({
+        userId: getCurrentUserId(request),
+        action: 'delete_data',
+        entity: 'application',
+        entityId: id,
+        details: { jobId: application.jobId, status: application.status },
+        ip: request.ip,
+        userAgent: request.headers['user-agent'],
+      });
+
       return reply.status(204).send();
     },
   );

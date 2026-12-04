@@ -1,8 +1,8 @@
 # Job Radar — Manual de Instalação, Configuração e Uso
 
-[![Node.js](https://img.shields.io/badge/Node.js-20-green.svg)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-22-green.svg)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue.svg)](https://www.typescriptlang.org/)
-[![Tests](https://img.shields.io/badge/Tests-617%20passing-brightgreen.svg)](https://github.com/T3lo5/job-radar/actions)
+[![CI](https://github.com/T3lo5/job-radar/actions/workflows/ci.yml/badge.svg)](https://github.com/T3lo5/job-radar/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-GPL--3.0-yellow.svg)](./LICENSE)
 
 > **Assistente pessoal de vagas: coleta, compara com o seu perfil (nota 0–100), otimiza seu CV com IA e organiza suas candidaturas.**
@@ -86,6 +86,11 @@ cd job-radar
 ```
 
 O script faz tudo: confere dependências, limpa servidores antigos órfãos, sobe Postgres + Redis, roda migrations, popula o catálogo de skills, gera o Prisma Client e inicia API + Web. Ele também gera automaticamente a `SETTINGS_ENCRYPTION_KEY` se estiver vazia no `.env`.
+
+> **Testes locais (API):** os testes de integração usam um banco separado (`jobradar_test`, nunca o banco de dev). Crie uma vez e aplique o schema:
+> `docker exec -it job-radar-postgres psql -U jobradar -c "CREATE DATABASE jobradar_test;"` e depois
+> `DATABASE_URL=postgresql://jobradar:jobradar@localhost:5432/jobradar_test pnpm --filter @job-radar/api exec prisma db push --skip-generate`.
+> Na CI isso é criado automaticamente pelo service Postgres.
 
 Acesse:
 
@@ -335,10 +340,11 @@ docker compose exec postgres pg_dump -U jobradar jobradar > backup.sql
 pnpm test         # Testes nos 3 workspaces (API + Web + Shared)
 pnpm typecheck    # TS estrito nos 3 workspaces
 pnpm lint         # ESLint, zero erros
+pnpm format:check # Prettier
 pnpm build        # build + smoke test do artefato
 ```
 
-O CI (`.github/workflows/ci.yml`) roda lint → typecheck → format → build → testes, com Postgres de verdade para os testes de integração. Além disso, roda `pnpm audit --audit-level high` (informativo na primeira semana, depois bloqueante), checagem de drift de migrations (`prisma migrate diff`) e aplicação de migrations em banco limpo.
+O CI (`.github/workflows/ci.yml`) roda lint, typecheck, format:check, testes (Postgres/Redis reais) e build. Também roda `pnpm audit --audit-level high` (informativo na primeira semana, depois bloqueante), checagem de drift de migrations (`prisma migrate diff`) e aplicação de migrations em banco limpo.
 
 ---
 

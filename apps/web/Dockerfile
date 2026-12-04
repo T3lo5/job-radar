@@ -14,6 +14,8 @@ RUN pnpm install --frozen-lockfile
 
 # ---- 2. build ----
 FROM deps AS build
+ARG VITE_API_URL
+ENV VITE_API_URL=${VITE_API_URL}
 WORKDIR /app
 COPY packages/typescript-config ./packages/typescript-config
 COPY packages/eslint-config ./packages/eslint-config
@@ -39,7 +41,7 @@ CMD ["pnpm", "dev", "--host", "0.0.0.0"]
 FROM nginx:1.27-alpine AS prod
 RUN rm -rf /usr/share/nginx/html/*
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
-COPY apps/web/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
   CMD wget --spider -q http://127.0.0.1/ || exit 1

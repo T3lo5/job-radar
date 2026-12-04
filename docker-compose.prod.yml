@@ -11,7 +11,7 @@
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     container_name: job-radar-postgres
     restart: unless-stopped
     environment:
@@ -40,7 +40,7 @@ services:
           cpus: '0.25'
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: job-radar-redis
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
@@ -84,6 +84,12 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS}
       # 1 hop: o nginx do container `web` é quem fala com a API.
       TRUST_PROXY: ${TRUST_PROXY:-1}
+      # Variáveis usadas pelo entrypoint para aguardar o Postgres e aplicar migrations.
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-jobradar}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-jobradar}
     ports:
       - "127.0.0.1:${APP_PORT:-3001}:3001"
     volumes:
@@ -110,6 +116,8 @@ services:
         reservations:
           memory: 512M
           cpus: '0.5'
+    cap_drop:
+      - ALL
     logging:
       driver: "json-file"
       options:
@@ -121,10 +129,12 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
       target: prod
+      args:
+        VITE_API_URL: /api
     container_name: job-radar-web
     restart: unless-stopped
-    environment:
-      API_URL: http://api:3001
+    # Frontend é estático (Vite build). A API é acessada via nginx same-origin em /api
+    # (ver apps/web/nginx.conf). Não há env de runtime para o bundle.
     ports:
       - "127.0.0.1:${WEB_PORT_PROD:-8080}:80"
     networks:
