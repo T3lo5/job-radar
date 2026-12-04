@@ -20,6 +20,8 @@ jobs:
       - name: Generate Prisma client
         working-directory: ./apps/api
         run: pnpm db:generate
+      - name: Build shared
+        run: pnpm --filter @job-radar/shared build
       - run: pnpm typecheck
 
   lint:
@@ -67,15 +69,22 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Build shared
+        run: pnpm --filter @job-radar/shared build
       - name: Generate Prisma client
         working-directory: ./apps/api
         run: pnpm db:generate
+      - name: Build shared
+        run: pnpm --filter @job-radar/shared build
       - name: Run migrations
         working-directory: ./apps/api
         run: pnpm db:deploy
         env:
           DATABASE_URL: postgres://jobradar:jobradar@localhost:5432/jobradar
       - run: pnpm test
+        env:
+          DATABASE_URL: postgres://jobradar:jobradar@localhost:5432/jobradar
+          REDIS_URL: redis://localhost:6379
 
 
   build:
@@ -88,6 +97,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Build shared
+        run: pnpm --filter @job-radar/shared build
       - name: Generate Prisma client
         working-directory: ./apps/api
         run: pnpm db:generate
