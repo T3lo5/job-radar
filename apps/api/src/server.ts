@@ -28,6 +28,7 @@ import { reportRoutes } from './routes/reports.js';
 import { analyticsRoutes } from './routes/analytics.js';
 import { cvOptimizerRoutes } from './routes/cv-optimizer.js';
 import { pdfExportRoutes } from './routes/pdf-export.js';
+import { auditLogRoutes } from './routes/audit.js';
 import {
   createJobCollectionWorker,
   setupCronSchedule,
@@ -153,6 +154,7 @@ async function buildServer() {
   await app.register(analyticsRoutes);
   await app.register(cvOptimizerRoutes);
   await app.register(pdfExportRoutes);
+  await app.register(auditLogRoutes);
 
   // A guarda vem depois das rotas: o hook global precisa existir, e as rotas
   // públicas de auth/setup são liberadas por prefixo dentro do próprio guard.

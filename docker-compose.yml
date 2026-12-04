@@ -47,6 +47,8 @@ services:
       target: ${API_TARGET:-dev}
     container_name: job-radar-api
     restart: unless-stopped
+    env_file:
+      - .env
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       APP_PORT: 3001
@@ -54,11 +56,15 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DATABASE_URL: postgres://${POSTGRES_USER:-jobradar}:${POSTGRES_PASSWORD:-jobradar}@postgres:5432/${POSTGRES_DB:-jobradar}
       REDIS_URL: redis://redis:6379
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
     ports:
       - "${APP_PORT:-3001}:3001"
     volumes:
       # Mesmo caminho que UPLOAD_DIR resolve no container (WORKDIR /app/apps/api)
       - api-storage:/app/apps/api/uploads
+      - ./apps/api/src:/app/apps/api/src
+      - /app/apps/api/src/generated
+      - ./packages/shared/src:/app/packages/shared/src:ro
     networks:
       - jobradar-net
     depends_on:
@@ -87,7 +93,7 @@ services:
     ports:
       - "${WEB_PORT:-5173}:${WEB_PORT_INTERNAL:-5173}"
     volumes:
-      - ./apps/web/src:/app/apps/web/src:ro
+      - ./apps/web/src:/app/apps/web/src
       - ./packages/shared/src:/app/packages/shared/src:ro
     networks:
       - jobradar-net
