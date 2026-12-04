@@ -17,6 +17,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Generate Prisma client
+        working-directory: ./apps/api
+        run: pnpm db:generate
       - run: pnpm typecheck
 
   lint:
