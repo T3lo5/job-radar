@@ -1,4 +1,14 @@
 #!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
 
-npx lint-staged
+# pnpm pode não estar no PATH (CI local usa docker/corepack). Resolve com fallback.
+if command -v pnpm >/dev/null 2>&1; then
+  PM="pnpm"
+elif command -v corepack >/dev/null 2>&1; then
+  PM="corepack pnpm"
+else
+  PM="npx -y pnpm@9.15.0"
+fi
+
+$PM exec lint-staged
+$PM typecheck
+$PM test
