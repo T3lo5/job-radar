@@ -6,6 +6,7 @@ import { setupRoutesWith } from './setup.js';
 import { settingsRoutesWith } from './settings.js';
 import { settingsService } from '../services/settings-service.js';
 import { setupCronSchedule, isValidCronExpression, nextRunFor } from '../workers/job-collection.js';
+import { auditLogService } from '../services/audit-log.js';
 
 /**
  * Ticket 14: salvar o cron precisa reagendar de verdade.
@@ -17,6 +18,7 @@ import { setupCronSchedule, isValidCronExpression, nextRunFor } from '../workers
  */
 const prisma = new PrismaClient({ log: ['error'] });
 const CHAVES = ['settings:cron:jobCollectionCron', 'settings:cron:dailyReportCron'];
+const TEST_USER_ID = 'cron-test-user';
 
 function fakeSchedule(jobCollectionCron = '0 6 * * *') {
   return {
@@ -25,6 +27,20 @@ function fakeSchedule(jobCollectionCron = '0 6 * * *') {
     nextJobCollectionRun: nextRunFor(jobCollectionCron),
     nextDailyReportRun: nextRunFor('5 18 * * *'),
   };
+}
+
+async function ensureTestUser() {
+  await prisma.user.upsert({
+    where: { id: TEST_USER_ID },
+    update: {},
+    create: { id: TEST_USER_ID, email: 'cron-test@job-radar.local', name: 'Cron Test' },
+  });
+}
+
+function attachUser(f: ReturnType<typeof Fastify>) {
+  f.addHook('preHandler', async (request) => {
+    (request as unknown as { user: { id: string } }).user = { id: TEST_USER_ID };
+  });
 }
 
 async function appDeps(overrides?: {
@@ -48,6 +64,7 @@ async function limparSettings() {
 
 beforeAll(async () => {
   await prisma.$connect();
+  await ensureTestUser();
   try {
     const { redis } = await import('../db/redis.js');
     if (redis.status !== 'ready') {
@@ -65,6 +82,8 @@ beforeAll(async () => {
 }, 15000);
 afterAll(async () => {
   await limparSettings();
+  await prisma.auditLog.deleteMany({ where: { userId: TEST_USER_ID } });
+  await prisma.user.deleteMany({ where: { id: TEST_USER_ID } });
   await prisma.$disconnect();
 });
 beforeEach(async () => {
@@ -117,6 +136,7 @@ describe('POST /api/setup/cron', () => {
     const f = Fastify({ logger: false });
     f.setValidatorCompiler(validatorCompiler);
     f.setSerializerCompiler(serializerCompiler);
+    attachUser(f);
     const rescheduleCron = vi.fn(async () => fakeSchedule());
     await f.register(setupRoutesWith({ rescheduleCron }));
 
@@ -141,6 +161,7 @@ describe('GET /api/settings/cron', () => {
     const f = Fastify({ logger: false });
     f.setValidatorCompiler(validatorCompiler);
     f.setSerializerCompiler(serializerCompiler);
+    attachUser(f);
     await f.register(settingsRoutesWith(await appDeps()));
 
     const r = await f.inject({ method: 'GET', url: '/api/settings/cron' });
@@ -156,6 +177,7 @@ describe('GET /api/settings/cron', () => {
     const f = Fastify({ logger: false });
     f.setValidatorCompiler(validatorCompiler);
     f.setSerializerCompiler(serializerCompiler);
+    attachUser(f);
     const rescheduleCron = vi.fn(async () => fakeSchedule());
     await f.register(settingsRoutesWith({ rescheduleCron }));
 
