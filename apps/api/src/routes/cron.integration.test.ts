@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import Fastify from 'fastify';
+import Fastify, { type FastifyRequest } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { PrismaClient } from '../generated/prisma/index.js';
 import { setupRoutesWith } from './setup.js';
@@ -37,7 +37,7 @@ async function ensureTestUser() {
 }
 
 function attachUser(f: ReturnType<typeof Fastify>) {
-  f.addHook('preHandler', async (request) => {
+  f.addHook('preHandler', async (request: FastifyRequest) => {
     (request as unknown as { user: { id: string } }).user = { id: TEST_USER_ID };
   });
 }
