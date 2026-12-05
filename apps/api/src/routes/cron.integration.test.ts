@@ -112,6 +112,7 @@ describe('POST /api/setup/cron', () => {
     const f = Fastify({ logger: false });
     f.setValidatorCompiler(validatorCompiler);
     f.setSerializerCompiler(serializerCompiler);
+    attachUser(f);
     const rescheduleCron = vi.fn(async () => fakeSchedule('0 9 * * 1-5'));
     await f.register(setupRoutesWith({ rescheduleCron }));
 
