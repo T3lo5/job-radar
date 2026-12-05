@@ -6,7 +6,6 @@ import { setupRoutesWith } from './setup.js';
 import { settingsRoutesWith } from './settings.js';
 import { settingsService } from '../services/settings-service.js';
 import { setupCronSchedule, isValidCronExpression, nextRunFor } from '../workers/job-collection.js';
-import { auditLogService } from '../services/audit-log.js';
 
 /**
  * Ticket 14: salvar o cron precisa reagendar de verdade.
